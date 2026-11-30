@@ -24,7 +24,7 @@ export default {
     ],
     name: 'Bumpass',
     slug: 'bumpass-app',
-    version: '1.2.1',
+    version: '1.4.1',
     orientation: 'portrait',
     icon: './assets/icon.png',
     userInterfaceStyle: 'automatic',
