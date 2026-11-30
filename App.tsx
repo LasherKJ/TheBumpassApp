@@ -66,15 +66,25 @@ function AppContent() {
   const [userLocation, setUserLocation] = useState<Location.LocationObjectCoords | null>(null);
   const [recentDestinations, setRecentDestinations] = useState<Destination[]>([]);
   const [selectedFromRecent, setSelectedFromRecent] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
+
+  type LocationStatus = 'loading' | 'ready' | 'denied';
+  const [locationStatus, setLocationStatus] = useState<LocationStatus>('loading');
 
   useEffect(() => {
     (async () => {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        return;
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== 'granted') {
+          setLocationStatus('denied');
+          return;
+        }
+        const loc = await Location.getCurrentPositionAsync({});
+        setUserLocation(loc.coords);
+        setLocationStatus('ready');
+      } catch {
+        setLocationStatus('denied'); // treat failures like denial so the UI doesn't hang
       }
-      const loc = await Location.getCurrentPositionAsync({});
-      setUserLocation(loc.coords);
     })();
   }, []);
 
@@ -85,12 +95,15 @@ function AppContent() {
   const handleAddressSubmit = useCallback(async (address: string) => {
     setBrowseMode(false);
     setSearchQuery(address);
+    setIsSearching(true);
     try {
       const found = await searchPlaces(address, userLocation);
       setResults(found);
     } catch {
       Alert.alert('Error', 'Failed to search for that location.');
       setResults([]);
+    } finally {
+      setIsSearching(false);
     }
     pagerRef.current?.scrollToPage(1);
   }, [userLocation]);
@@ -131,6 +144,7 @@ function AppContent() {
       <VerticalPager ref={pagerRef}>
         <DestinationInputScreen
           onSubmit={handleAddressSubmit}
+          isLoading={isSearching}
           onBrowseMap={handleBrowseMap}
           recentDestinations={recentDestinations}
           onSelectRecent={handleRecentSelect}
@@ -147,6 +161,7 @@ function AppContent() {
           destination={selectedDestination}
           userLocation={userLocation ? { latitude: userLocation.latitude, longitude: userLocation.longitude } : null}
           onBack={handleBackFromCompass}
+          locationStatus={locationStatus}
         />
       </VerticalPager>
     </View>

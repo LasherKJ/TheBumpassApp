@@ -25,9 +25,10 @@ interface CompassScreenProps {
   destination: Destination | null;
   userLocation: { latitude: number; longitude: number } | null;
   onBack: () => void;
+  locationStatus: 'loading' | 'ready' | 'denied';
 }
 
-export function CompassScreen({ destination, userLocation: initialLocation, onBack }: CompassScreenProps) {
+export function CompassScreen({ destination, userLocation: initialLocation, onBack, locationStatus }: CompassScreenProps) {
   useKeepAwake();
   const { theme } = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -41,6 +42,7 @@ export function CompassScreen({ destination, userLocation: initialLocation, onBa
   const lastHeadingChangeAt = useRef(Date.now());
   const headingAccuracy = useRef<number | null>(null);
   const rotateAnim = useRef(new Animated.Value(0)).current;
+  const loadingRotateAnim = useRef(new Animated.Value(0)).current;
   const prevRotation = useRef(0);
 
   // Sync initial location from parent if local watch hasn't fired yet
@@ -162,6 +164,28 @@ export function CompassScreen({ destination, userLocation: initialLocation, onBa
     inputRange: [-36000, 36000],
     outputRange: ['-36000deg', '36000deg'],
   });
+  const loadingSpin = loadingRotateAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
+
+  useEffect(() => {
+    if (locationStatus !== 'loading') {
+      loadingRotateAnim.setValue(0);
+      return;
+    }
+
+    const animation = Animated.loop(
+      Animated.timing(loadingRotateAnim, {
+        toValue: 1,
+        duration: 1800,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      }),
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [locationStatus, loadingRotateAnim]);
 
   const distanceDisplay = distance !== null
     ? `${(distance * (units === 'mi' ? METERS_TO_MILES : METERS_TO_KM)).toFixed(1)} ${units}`
@@ -221,7 +245,7 @@ export function CompassScreen({ destination, userLocation: initialLocation, onBa
         <View style={styles.compassContainer}>
           <View style={styles.compassRing}>
             <Pressable onLongPress={handleArrowLongPress}>
-              <Animated.View style={{ transform: [{ rotate: spin }] }}>
+              <Animated.View style={{ transform: [{ rotate: locationStatus === 'loading' ? loadingSpin : spin }] }}>
                 <FontAwesomeFreeSolid name="location-arrow" size={140} color={theme.colors.accent} />
               </Animated.View>
             </Pressable>

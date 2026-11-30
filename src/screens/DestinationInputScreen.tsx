@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -15,12 +15,13 @@ import { SettingsModal } from '../components/SettingsModal';
 
 interface DestinationInputScreenProps {
   onSubmit: (address: string) => void;
+  isLoading: boolean;
   onBrowseMap: () => void;
   recentDestinations?: Destination[];
   onSelectRecent?: (destination: Destination) => void;
 }
 
-export function DestinationInputScreen({ onSubmit, onBrowseMap, recentDestinations = [], onSelectRecent }: DestinationInputScreenProps) {
+export function DestinationInputScreen({ onSubmit, isLoading, onBrowseMap, recentDestinations = [], onSelectRecent }: DestinationInputScreenProps) {
   const { theme, colorScheme } = useTheme();
   const inputScreenColors = {
     line: theme.colors.divider,
@@ -31,10 +32,24 @@ export function DestinationInputScreen({ onSubmit, onBrowseMap, recentDestinatio
   const styles = useMemo(() => createStyles(theme, inputScreenColors), [theme]);
   const [address, setAddress] = useState('');
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [loadingDashCount, setLoadingDashCount] = useState(0);
+
+  useEffect(() => {
+    if (!isLoading) {
+      setLoadingDashCount(0);
+      return;
+    }
+
+    setLoadingDashCount(1);
+    const interval = setInterval(() => {
+      setLoadingDashCount((count) => Math.min(count + 1, 12));
+    }, 250);
+    return () => clearInterval(interval);
+  }, [isLoading]);
 
   const handleGo = () => {
     const trimmed = address.trim();
-    if (trimmed.length > 0) {
+    if (trimmed.length > 0 && !isLoading) {
       onSubmit(trimmed);
     }
   };
@@ -85,10 +100,14 @@ export function DestinationInputScreen({ onSubmit, onBrowseMap, recentDestinatio
         <TouchableOpacity
           style={styles.goButton}
           onPress={handleGo}
-          disabled={!address.trim()}
+          disabled={!address.trim() || isLoading}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={isLoading ? 'Searching for destination' : 'Find destination'}
         >
-          <Text style={styles.goButtonText}>▼ FIND IT ▼</Text>
+          <Text style={styles.goButtonText}>
+            {isLoading ? '-'.repeat(loadingDashCount) : '▼ FIND IT ▼'}
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
